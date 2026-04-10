@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#1a1410">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="NameReg">
+<meta name="description" content="Register names and track counts – works fully offline">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<title>Name Registry</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#f5f0e8; --surface:#ede8df; --card:#ffffff;
+  --border:#d8d0c0; --accent:#c0392b; --accent2:#2c7a4b;
+  --ink:#1a1410; --muted:#7a7060; --soft:#e8e0d0;
+  --danger:#c0392b; --warn:#d4820a;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;overscroll-behavior:none;}
+body{background:var(--bg);color:var(--ink);font-family:'JetBrains Mono',monospace;font-size:13px;min-height:100vh;}
+
+/* PWA install banner */
+#installBanner{
+  display:none; position:fixed; bottom:0; left:0; right:0; z-index:999;
+  background:var(--ink); color:var(--bg); padding:12px 16px;
+  flex-direction:column; gap:8px;
+  border-top:2px solid var(--accent);
+  animation:slideUp 0.3s ease;
+}
+#installBanner.show{display:flex;}
+@keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+.install-row{display:flex;align-items:center;gap:10px;}
+.install-icon{width:36px;height:36px;background:var(--accent);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;}
+.install-text{flex:1;}
+.install-text strong{font-family:'Syne',sans-serif;font-size:13px;font-weight:800;display:block;}
+.install-text span{font-size:10px;color:rgba(255,255,255,0.6);}
+.install-btns{display:flex;gap:8px;}
+.btn-install{background:var(--accent);color:#fff;border:none;border-radius:6px;padding:8px 16px;font-family:'Syne',sans-serif;font-weight:700;font-size:12px;cursor:pointer;}
+.btn-install-x{background:transparent;border:1px solid rgba(255,255,255,0.2);color:rgba(255,255,255,0.6);border-radius:6px;padding:8px 12px;font-family:'Syne',sans-serif;font-size:12px;cursor:pointer;}
+
+/* Offline indicator */
+#offlineBar{
+  display:none; background:#d4820a; color:#fff;
+  text-align:center; font-size:11px; font-family:'Syne',sans-serif;
+  font-weight:700; padding:5px; letter-spacing:0.05em;
+}
+#offlineBar.show{display:block;}
+
+header{
+  background:var(--ink); color:var(--bg);
+  padding:12px 16px; display:flex; align-items:center; gap:10px;
+  position:sticky; top:0; z-index:50;
+  border-bottom:3px solid var(--accent);
+}
+header h1{font-family:'Syne',sans-serif;font-weight:800;font-size:17px;letter-spacing:-0.02em;flex:1;}
+.tag{font-size:9px;background:var(--accent);color:#fff;padding:3px 8px;border-radius:3px;letter-spacing:0.1em;text-transform:uppercase;}
+
+.container{max-width:680px;margin:0 auto;padding:14px 13px 120px;}
+
+/* ADD PANEL */
+.panel{background:var(--card);border:1.5px solid var(--border);border-radius:10px;padding:14px;margin-bottom:12px;box-shadow:0 2px 6px rgba(0,0,0,0.05);}
+.panel-title{font-family:'Syne',sans-serif;font-weight:700;font-size:10px;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);margin-bottom:10px;}
+.names-inputs{display:flex;flex-direction:column;gap:7px;margin-bottom:10px;}
+.name-row{display:flex;gap:6px;align-items:center;}
+.name-row .idx{font-size:10px;color:var(--muted);width:14px;text-align:right;flex-shrink:0;}
+.iw{flex:1;position:relative;}
+input[type=text]{width:100%;background:var(--bg);border:1.5px solid var(--border);border-radius:6px;padding:9px 11px;color:var(--ink);font-family:'JetBrains Mono',monospace;font-size:13px;outline:none;transition:border-color 0.15s;-webkit-appearance:none;}
+input[type=text]:focus{border-color:var(--accent);}
+.drop{position:absolute;top:calc(100% + 2px);left:0;right:0;background:var(--card);border:1.5px solid var(--border);border-radius:6px;max-height:170px;overflow-y:auto;z-index:200;display:none;box-shadow:0 4px 14px rgba(0,0,0,0.12);}
+.drop.open{display:block;}
+.di{padding:8px 11px;cursor:pointer;border-bottom:1px solid var(--soft);display:flex;align-items:center;justify-content:space-between;font-size:12px;}
+.di:last-child{border-bottom:none;}
+.di:hover,.di.hi{background:var(--soft);color:var(--accent);}
+.di .dc{font-size:10px;color:var(--muted);background:var(--soft);border-radius:3px;padding:1px 5px;}
+.add-row{display:flex;gap:7px;}
+.btn{border:none;cursor:pointer;font-family:'Syne',sans-serif;font-weight:700;border-radius:6px;transition:opacity 0.15s,transform 0.1s;font-size:12px;-webkit-tap-highlight-color:transparent;}
+.btn:active{transform:scale(0.97);}
+.btn-ink{background:var(--ink);color:var(--bg);padding:9px 16px;}
+.btn-green{background:var(--accent2);color:#fff;padding:9px 14px;flex:1;font-size:13px;}
+
+/* GCB */
+.gcb{background:var(--card);border:1.5px solid var(--border);border-radius:10px;padding:11px 14px;margin-bottom:12px;display:flex;align-items:center;gap:10px;box-shadow:0 2px 6px rgba(0,0,0,0.05);}
+.gcb-info{flex:1;}
+.gcb-t{font-family:'Syne',sans-serif;font-size:11px;font-weight:700;color:var(--muted);}
+.gcb-s{font-size:10px;color:var(--muted);margin-top:1px;}
+.gcb-v{font-family:'Syne',sans-serif;font-size:24px;font-weight:800;color:var(--ink);min-width:44px;text-align:center;}
+.btn-gcb{background:var(--warn);color:#fff;padding:11px 18px;font-size:17px;font-family:'Syne',sans-serif;font-weight:800;}
+.btn-gcb-r{background:var(--soft);color:var(--muted);border:1.5px solid var(--border);padding:8px 11px;font-size:11px;border-radius:6px;font-family:'Syne',sans-serif;font-weight:600;cursor:pointer;}
+
+/* STATS */
+.stats{display:flex;gap:7px;margin-bottom:12px;flex-wrap:wrap;}
+.sb{background:var(--card);border:1.5px solid var(--border);border-radius:8px;padding:7px 11px;flex:1;min-width:70px;}
+.sb .sl{font-size:9px;text-transform:uppercase;letter-spacing:0.1em;color:var(--muted);}
+.sb .sv{font-family:'Syne',sans-serif;font-size:19px;font-weight:800;color:var(--ink);}
+.sb .sv.sm{font-size:12px;margin-top:1px;}
+
+/* TOOLBAR */
+.toolbar{display:flex;gap:7px;margin-bottom:10px;flex-wrap:wrap;align-items:center;}
+.toolbar input{flex:1;min-width:100px;max-width:180px;}
+.obtn{background:transparent;border:1.5px solid var(--border);color:var(--ink);padding:7px 11px;font-size:11px;font-weight:700;font-family:'Syne',sans-serif;border-radius:6px;cursor:pointer;white-space:nowrap;transition:all 0.12s;}
+.obtn:hover{border-color:var(--ink);background:var(--soft);}
+.obtn.on{background:var(--ink);color:var(--bg);border-color:var(--ink);}
+.obtn.red{color:var(--danger);border-color:#e5b0a8;}
+.obtn.red:hover{background:#fdf0ef;border-color:var(--danger);}
+.obtn.red.on{background:var(--danger);color:#fff;border-color:var(--danger);}
+
+/* SEL BAR */
+.selbar{background:var(--ink);color:var(--bg);border-radius:8px;padding:9px 12px;margin-bottom:9px;display:none;align-items:center;gap:9px;font-family:'Syne',sans-serif;font-size:12px;font-weight:600;}
+.selbar.open{display:flex;}
+.selbar .sc{flex:1;}
+.bsa{background:rgba(255,255,255,0.15);border:none;border-radius:4px;padding:4px 9px;color:#fff;font-family:'Syne',sans-serif;font-size:11px;font-weight:700;cursor:pointer;}
+.bsd{background:var(--accent);border:none;border-radius:4px;padding:4px 9px;color:#fff;font-family:'Syne',sans-serif;font-size:11px;font-weight:700;cursor:pointer;}
+.bsx{background:transparent;border:none;color:rgba(255,255,255,0.6);font-size:15px;cursor:pointer;padding:0 3px;}
+
+/* ENTRIES */
+.entry{background:var(--card);border:1.5px solid var(--border);border-radius:10px;padding:11px 13px;margin-bottom:7px;display:flex;align-items:center;gap:9px;animation:popIn 0.2s ease;transition:border-color 0.15s;-webkit-tap-highlight-color:transparent;}
+.entry:hover{box-shadow:0 2px 8px rgba(0,0,0,0.07);}
+.entry.sel{border-color:var(--accent);background:#fdf5f4;}
+@keyframes popIn{from{opacity:0;transform:scale(0.97)}to{opacity:1;transform:scale(1)}}
+.eck{width:18px;height:18px;border:2px solid var(--border);border-radius:4px;display:none;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;font-size:10px;color:#fff;transition:all 0.12s;}
+.selmode .eck{display:flex;}
+.entry.sel .eck{background:var(--accent);border-color:var(--accent);}
+.erank{font-size:9px;color:var(--muted);width:16px;text-align:right;flex-shrink:0;}
+.enames{flex:1;}
+.en1{font-family:'Syne',sans-serif;font-weight:700;font-size:14px;}
+.en2,.en3{font-size:11px;color:var(--muted);}
+.ecw{display:flex;align-items:center;gap:3px;}
+.cb{width:26px;height:26px;border-radius:5px;border:1.5px solid var(--border);background:var(--soft);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:15px;line-height:1;transition:all 0.1s;-webkit-tap-highlight-color:transparent;}
+.cb:active{transform:scale(0.9);}
+.cb.p:hover{background:var(--accent2);color:#fff;border-color:var(--accent2);}
+.cb.m:hover{background:#fdf0ef;color:var(--accent);border-color:var(--accent);}
+.ec{font-family:'Syne',sans-serif;font-weight:800;font-size:18px;width:30px;text-align:center;color:var(--ink);}
+.ec.z{color:var(--muted);}
+.eacts{display:flex;gap:3px;}
+.ib{width:26px;height:26px;border-radius:5px;background:transparent;border:1.5px solid transparent;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--muted);transition:all 0.12s;-webkit-tap-highlight-color:transparent;}
+.ib:hover{background:var(--soft);border-color:var(--border);color:var(--ink);}
+.ib.d:hover{background:#fdf0ef;border-color:#e5b0a8;color:var(--danger);}
+
+/* MODAL */
+.mbg{position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:500;display:none;align-items:flex-end;justify-content:center;padding:0;}
+.mbg.open{display:flex;}
+.modal{background:var(--card);border-radius:14px 14px 0 0;padding:20px 16px 32px;width:100%;max-width:500px;box-shadow:0 -8px 40px rgba(0,0,0,0.2);}
+.modal h3{font-family:'Syne',sans-serif;font-weight:800;font-size:15px;margin-bottom:13px;}
+.mf{display:flex;flex-direction:column;gap:7px;margin-bottom:13px;}
+.ma{display:flex;gap:7px;justify-content:flex-end;}
+
+/* EMPTY */
+.empty{text-align:center;padding:44px 16px;color:var(--muted);font-size:12px;line-height:2;}
+.empty .ei{font-size:30px;display:block;margin-bottom:7px;}
+
+/* TOAST */
+.toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%) translateY(10px);background:var(--ink);color:var(--bg);border-radius:18px;padding:7px 16px;font-size:11px;font-weight:500;opacity:0;transition:all 0.2s;pointer-events:none;z-index:600;white-space:nowrap;}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+</style>
+</head>
+<body>
+
+<div id="offlineBar">⚡ You are offline — app works fully without internet</div>
+<div id="installBanner">
+  <div class="install-row">
+    <div class="install-icon">📋</div>
+    <div class="install-text">
+      <strong>Install Name Registry</strong>
+      <span>Add to home screen for quick access</span>
+    </div>
+  </div>
+  <div class="install-btns">
+    <button class="btn-install" id="btnInstall">Install App</button>
+    <button class="btn-install-x" id="btnInstallX">Not now</button>
+  </div>
+</div>
+
+<header>
+  <h1>Name Registry</h1>
+  <span class="tag">Offline</span>
+</header>
+
+<div class="container">
+
+  <div class="panel">
+    <div class="panel-title">Register names (1 – 3)</div>
+    <div class="names-inputs" id="nInputs"></div>
+    <div class="add-row">
+      <button class="btn btn-ink" onclick="addEntry(false)">+ Register</button>
+      <button class="btn btn-green" onclick="addEntry(true)">+ Register & Count</button>
+    </div>
+  </div>
+
+  <div class="gcb">
+    <div class="gcb-info">
+      <div class="gcb-t">QUICK COUNT</div>
+      <div class="gcb-s">Count without a name</div>
+    </div>
+    <div class="gcb-v" id="gcbV">0</div>
+    <button class="btn btn-gcb" onclick="gcbInc()">+1</button>
+    <button class="btn-gcb-r" onclick="gcbReset()">Reset</button>
+  </div>
+
+  <div class="stats">
+    <div class="sb"><div class="sl">Names</div><div class="sv" id="sN">0</div></div>
+    <div class="sb"><div class="sl">Total</div><div class="sv" id="sT">0</div></div>
+    <div class="sb"><div class="sl">Top</div><div class="sv sm" id="sTop">—</div></div>
+  </div>
+
+  <div class="toolbar">
+    <input type="text" id="srch" placeholder="🔍 Search…" oninput="render()" />
+    <button class="obtn" id="bAlpha" onclick="setSort('alpha')">A–Z</button>
+    <button class="obtn on" id="bCount" onclick="setSort('count')">Count ↓</button>
+    <button class="obtn red" id="bSel" onclick="toggleSel()">✓ Select</button>
+  </div>
+
+  <div class="selbar" id="selbar">
+    <span class="sc" id="selCnt">0 selected</span>
+    <button class="bsa" onclick="selAll()">All</button>
+    <button class="bsd" onclick="delSel()">🗑 Delete</button>
+    <button class="bsx" onclick="toggleSel()">✕</button>
+  </div>
+
+  <div id="list"></div>
+</div>
+
+<!-- Edit modal -->
+<div class="mbg" id="editMbg">
+  <div class="modal">
+    <h3>✏️ Edit Entry</h3>
+    <div class="mf">
+      <div class="iw"><input type="text" id="e1" placeholder="Name 1 (required)" autocomplete="off" oninput="showD('e1','d1')" onkeydown="hk(event,'e1','d1')"/><div class="drop" id="d1"></div></div>
+      <div class="iw"><input type="text" id="e2" placeholder="Name 2 (optional)" autocomplete="off" oninput="showD('e2','d2')" onkeydown="hk(event,'e2','d2')"/><div class="drop" id="d2"></div></div>
+      <div class="iw"><input type="text" id="e3" placeholder="Name 3 (optional)" autocomplete="off" oninput="showD('e3','d3')" onkeydown="hk(event,'e3','d3')"/><div class="drop" id="d3"></div></div>
+    </div>
+    <div class="ma">
+      <button class="obtn" onclick="closeMod()">Cancel</button>
+      <button class="btn btn-ink" onclick="saveEdit()">Save</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── NAMES ──
+const BANK=['Neima','Ahmed','Omar','Hassan','Hasna','Aicha','Ibrahim','Mahdi','Mohamed','Mahamoud','Fatouma','Fahmi','Fathi','Zamzam','Hodan','Raho','Robo','Mouhyadin','Leila','Ismail','Zeinab','Hawa','Amina','Safia','Kadra','Deeqa','Faadumo','Hibaq','Ikram','Najma','Ruqia','Sucdi','Ubax','Filsan','Asad','Abdi','Abdirahman','Abdullahi','Abdiqadir','Ali','Aden','Bashir','Daud','Elmi','Fuad','Guled','Hamza','Idris','Jama','Khalid','Liban','Muse','Nuur','Osman','Qasim','Rashid','Salah','Talib','Umar','Warsame','Yusuf','Zakariye','Khadra','Maryam','Nasteho','Saado','Rahmo','Qali','Ladan','Ifrah','Hibo','Geni','Falis','Ebyan','Cadar','Barni','Asho','Anab','Aamino','Hoodo'];
+
+// ── STATE ──
+let reg=JSON.parse(localStorage.getItem('nr3')||'[]');
+let gcb=+localStorage.getItem('nr3gcb')||0;
+let sort='count', selMode=false, sel=new Set(), editId=null;
+const save=()=>localStorage.setItem('nr3',JSON.stringify(reg));
+const saveG=()=>localStorage.setItem('nr3gcb',''+gcb);
+const cap=s=>s?s[0].toUpperCase()+s.slice(1):'';
+
+// ── BUILD INPUT ROWS ──
+function buildRows(){
+  document.getElementById('nInputs').innerHTML=[1,2,3].map(i=>`
+    <div class="name-row">
+      <span class="idx">${i}</span>
+      <div class="iw">
+        <input type=text id="ni${i}" placeholder="${i===1?'Name (required)':'Name (optional)'}" autocomplete=off
+          oninput="showD('ni${i}','nd${i}')" onkeydown="hk(event,'ni${i}','nd${i}')"/>
+        <div class="drop" id="nd${i}"></div>
+      </div>
+    </div>`).join('');
+}
+
+// ── SUGGESTIONS ──
+function showD(inId,dpId){
+  const inp=document.getElementById(inId),dp=document.getElementById(dpId);
+  const q=inp.value.trim().toLowerCase();
+  if(!q){dp.classList.remove('open');dp.innerHTML='';return;}
+  const rn=[...new Set(reg.flatMap(e=>[e.n1,e.n2,e.n3].filter(Boolean)))];
+  const rm=rn.filter(n=>n.toLowerCase().startsWith(q));
+  const bm=BANK.filter(n=>n.toLowerCase().startsWith(q)&&!rm.includes(n));
+  const all=[...rm.map(n=>({n,r:true})),...bm.map(n=>({n,r:false}))].slice(0,10);
+  if(!all.length){dp.classList.remove('open');return;}
+  dp.innerHTML=all.map(s=>`<div class="di" data-n="${s.n}" onclick="pk('${inId}','${dpId}','${s.n}')"><span>${s.n}</span><span class="dc">${s.r?'known':'new'}</span></div>`).join('');
+  dp.classList.add('open');
+}
+function pk(inId,dpId,name){document.getElementById(inId).value=name;document.getElementById(dpId).classList.remove('open');}
+function hk(e,inId,dpId){
+  const dp=document.getElementById(dpId),items=dp.querySelectorAll('.di'),cur=dp.querySelector('.hi');
+  let idx=-1;items.forEach((it,i)=>{if(it===cur)idx=i;});
+  if(e.key==='ArrowDown'){if(cur)cur.classList.remove('hi');const n=items[Math.min(idx+1,items.length-1)];if(n){n.classList.add('hi');document.getElementById(inId).value=n.dataset.n;}e.preventDefault();}
+  else if(e.key==='ArrowUp'){if(cur)cur.classList.remove('hi');if(idx>0){items[idx-1].classList.add('hi');document.getElementById(inId).value=items[idx-1].dataset.n;}e.preventDefault();}
+  else if(e.key==='Escape')dp.classList.remove('open');
+  else if(e.key==='Enter'&&cur){pk(inId,dpId,cur.dataset.n);}
+}
+document.addEventListener('click',e=>{if(!e.target.closest('.iw'))document.querySelectorAll('.drop').forEach(d=>d.classList.remove('open'));});
+
+// ── ADD ──
+function addEntry(withCnt){
+  const names=[1,2,3].map(i=>{const v=(document.getElementById(`ni${i}`)?.value||'').trim();return v?cap(v):null;}).filter(Boolean);
+  if(!names.length){toast('Enter at least one name');return;}
+  const key=names.join('|').toLowerCase();
+  const ex=reg.find(e=>[e.n1,e.n2,e.n3].filter(Boolean).join('|').toLowerCase()===key);
+  if(ex){if(withCnt)ex.count++;save();render();stats();toast(withCnt?`+1 → ${names[0]}`:'Already exists');}
+  else{reg.push({id:Date.now(),n1:names[0]||null,n2:names[1]||null,n3:names[2]||null,count:withCnt?1:0});save();render();stats();toast(withCnt?`${names[0]} added & counted`:`${names[0]} registered`);}
+  [1,2,3].forEach(i=>{const el=document.getElementById(`ni${i}`);if(el)el.value='';});
+}
+
+// ── GCB ──
+function gcbInc(){gcb++;saveG();document.getElementById('gcbV').textContent=gcb;toast(`Quick count: ${gcb}`);}
+function gcbReset(){if(!confirm('Reset quick count?'))return;gcb=0;saveG();document.getElementById('gcbV').textContent=0;}
+
+// ── COUNT ──
+function inc(id){const e=reg.find(x=>x.id===id);if(e){e.count++;save();render();stats();}}
+function dec(id){const e=reg.find(x=>x.id===id);if(e&&e.count>0){e.count--;save();render();stats();}}
+
+// ── DELETE ──
+function del1(id){if(!confirm('Delete?'))return;reg=reg.filter(x=>x.id!==id);save();render();stats();toast('Deleted');}
+function delSel(){if(!sel.size)return;if(!confirm(`Delete ${sel.size} entr${sel.size===1?'y':'ies'}?`))return;reg=reg.filter(e=>!sel.has(e.id));sel.clear();save();render();stats();toggleSel();toast('Deleted');}
+
+// ── SELECT ──
+function toggleSel(){selMode=!selMode;sel.clear();document.getElementById('bSel').classList.toggle('on',selMode);document.getElementById('selbar').classList.toggle('open',selMode);render();}
+function togSel(id){if(sel.has(id))sel.delete(id);else sel.add(id);render();document.getElementById('selCnt').textContent=`${sel.size} selected`;}
+function selAll(){const v=getFiltered().map(e=>e.id);if(sel.size===v.length)sel.clear();else v.forEach(id=>sel.add(id));render();document.getElementById('selCnt').textContent=`${sel.size} selected`;}
+
+// ── EDIT ──
+function openEdit(id){const e=reg.find(x=>x.id===id);if(!e)return;editId=id;document.getElementById('e1').value=e.n1||'';document.getElementById('e2').value=e.n2||'';document.getElementById('e3').value=e.n3||'';document.getElementById('editMbg').classList.add('open');}
+function closeMod(){document.getElementById('editMbg').classList.remove('open');editId=null;}
+function saveEdit(){const n1=cap(document.getElementById('e1').value.trim());if(!n1){toast('Name 1 required');return;}const e=reg.find(x=>x.id===editId);if(!e)return;e.n1=n1;e.n2=cap(document.getElementById('e2').value.trim())||null;e.n3=cap(document.getElementById('e3').value.trim())||null;save();render();stats();closeMod();toast('Updated');}
+
+// ── SORT ──
+function setSort(m){sort=m;document.getElementById('bAlpha').classList.toggle('on',m==='alpha');document.getElementById('bCount').classList.toggle('on',m==='count');render();}
+
+function getFiltered(){
+  const q=document.getElementById('srch').value.toLowerCase();
+  let d=reg.filter(e=>[e.n1,e.n2,e.n3].some(n=>n&&n.toLowerCase().includes(q)));
+  if(sort==='alpha')d.sort((a,b)=>(a.n1||'').localeCompare(b.n1||''));
+  else d.sort((a,b)=>b.count-a.count||(a.n1||'').localeCompare(b.n1||''));
+  return d;
+}
+
+// ── RENDER ──
+function render(){
+  const list=document.getElementById('list');
+  list.className=selMode?'selmode':'';
+  const d=getFiltered();
+  if(!d.length){list.innerHTML=`<div class="empty"><span class="ei">📝</span>No entries yet.<br>Add names above.</div>`;return;}
+  list.innerHTML=d.map((e,i)=>`
+    <div class="entry${sel.has(e.id)?' sel':''}" onclick="${selMode?`togSel(${e.id})`:''}">
+      <div class="eck" onclick="event.stopPropagation();togSel(${e.id})">${sel.has(e.id)?'✓':''}</div>
+      <div class="erank">#${i+1}</div>
+      <div class="enames">
+        <div class="en1">${e.n1||'—'}</div>
+        ${e.n2?`<div class="en2">${e.n2}</div>`:''}
+        ${e.n3?`<div class="en3">${e.n3}</div>`:''}
+      </div>
+      <div class="ecw">
+        <div class="cb m" onclick="event.stopPropagation();dec(${e.id})">−</div>
+        <div class="ec${e.count===0?' z':''}">${e.count}</div>
+        <div class="cb p" onclick="event.stopPropagation();inc(${e.id})">+</div>
+      </div>
+      <div class="eacts">
+        <button class="ib" onclick="event.stopPropagation();openEdit(${e.id})">✏️</button>
+        <button class="ib d" onclick="event.stopPropagation();del1(${e.id})">🗑</button>
+      </div>
+    </div>`).join('');
+}
+
+function stats(){
+  const tot=reg.reduce((s,e)=>s+e.count,0);
+  const top=[...reg].sort((a,b)=>b.count-a.count)[0];
+  document.getElementById('sN').textContent=reg.length;
+  document.getElementById('sT').textContent=tot;
+  document.getElementById('sTop').textContent=top?top.n1:'—';
+}
+
+// ── TOAST ──
+let _tt;
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');clearTimeout(_tt);_tt=setTimeout(()=>t.classList.remove('show'),1800);}
+
+// ── ONLINE/OFFLINE ──
+function updateOnline(){document.getElementById('offlineBar').classList.toggle('show',!navigator.onLine);}
+window.addEventListener('online',updateOnline);
+window.addEventListener('offline',updateOnline);
+updateOnline();
+
+// ── PWA SERVICE WORKER ──
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>{
+    navigator.serviceWorker.register('./sw.js').then(reg=>{
+      console.log('SW registered');
+    }).catch(err=>console.log('SW error',err));
+  });
+}
+
+// ── PWA INSTALL PROMPT ──
+let deferredPrompt;
+window.addEventListener('beforeinstallprompt',e=>{
+  e.preventDefault();
+  deferredPrompt=e;
+  document.getElementById('installBanner').classList.add('show');
+});
+document.getElementById('btnInstall').addEventListener('click',async()=>{
+  if(!deferredPrompt)return;
+  deferredPrompt.prompt();
+  const{outcome}=await deferredPrompt.userChoice;
+  deferredPrompt=null;
+  document.getElementById('installBanner').classList.remove('show');
+  if(outcome==='accepted')toast('App installed! ✓');
+});
+document.getElementById('btnInstallX').addEventListener('click',()=>{
+  document.getElementById('installBanner').classList.remove('show');
+});
+window.addEventListener('appinstalled',()=>{
+  document.getElementById('installBanner').classList.remove('show');
+  toast('App installed! ✓');
+});
+
+// ── INIT ──
+buildRows();
+document.getElementById('gcbV').textContent=gcb;
+render();stats();
+</script>
+</body>
+</html>
